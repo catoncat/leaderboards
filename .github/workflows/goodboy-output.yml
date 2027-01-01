@@ -17,8 +17,8 @@ jobs:
           set -euo pipefail
           lscpu | grep 'Model name:'
           cp -R fighters/goodboy fighters/gbtrial
-          sed -i -e 's/179ef03e17e70630ed9afbb670ba9201f5c1c97a/a3edc0f21670d4aea2b161638a919d272e531db4/' \
-                 -e 's/8496088ff8a600d84c695e31a6d6bffed6f8e5636454139bd06d7af7de1d6a84/5880102e5ca1813652da81c2564dd70403c88c70c2ecdd2bbdacf9385a4f7ad5/' \
+          sed -i -e 's/179ef03e17e70630ed9afbb670ba9201f5c1c97a/0153676633dc0c7f4100961b9e0fd211fccee00c/' \
+                 -e 's/8496088ff8a600d84c695e31a6d6bffed6f8e5636454139bd06d7af7de1d6a84/9a3b414e1d3626b15f2514ce6f7712c8e1742d330feac9889d9daa1db1cae0b6/' \
                  fighters/gbtrial/Dockerfile
           python3 - <<'PY'
           from engine import code
