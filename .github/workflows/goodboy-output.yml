@@ -1,0 +1,64 @@
+name: Check Goodboy release binaries
+on:
+  push:
+    branches: [bench/gb-042-043-binaries]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare installed tools and release files
+        run: |
+          set -euo pipefail
+          lscpu | grep 'Model name:'
+          cp -R fighters/goodboy fighters/gbtrial
+          sed -i -e 's/179ef03e17e70630ed9afbb670ba9201f5c1c97a/a3edc0f21670d4aea2b161638a919d272e531db4/' \
+                 -e 's/8496088ff8a600d84c695e31a6d6bffed6f8e5636454139bd06d7af7de1d6a84/5880102e5ca1813652da81c2564dd70403c88c70c2ecdd2bbdacf9385a4f7ad5/' \
+                 fighters/gbtrial/Dockerfile
+          python3 - <<'PY'
+          from engine import code
+          from pathlib import Path
+          import shutil
+          folder=Path('fighters/goodboy')
+          for src in code.files(folder):
+              dst=Path('common') / src.relative_to(folder)
+              dst.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copy(src,dst)
+          PY
+          for name in goodboy gbtrial; do
+            mkdir "out-$name"
+            docker build --pull --target native-dev -t "ab-$name" "fighters/$name"
+            docker run --rm --network none -v "$PWD/common:/src:ro" -v "$PWD/out-$name:/out" -w /app "ab-$name" sh -ec '
+              cp -R /src/. .
+              goodboy --version
+              goodboy emit jobs/*.boy > /out/module.c
+              goodboy release build/release jobs/*.boy
+              cp build/release /out/release
+              goodboy build build/dev jobs/*.boy
+              cp build/dev /out/dev
+              find /opt/goodboy -type f -printf "%p %s\n" | sort > /out/kit
+              cd /out
+              sha256sum module.c dev release
+              wc -c module.c dev release
+            ' | tee "$name.txt"
+          done
+          diff -u out-goodboy/kit out-gbtrial/kit | tee kit.diff || test "${PIPESTATUS[0]}" = 1
+          for file in module.c dev release; do
+            if cmp -s "out-goodboy/$file" "out-gbtrial/$file"; then echo "$file identical"; else echo "$file differs"; fi
+          done | tee comparison.txt
+          cat goodboy.txt gbtrial.txt comparison.txt kit.diff >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: measurements
+          path: |
+            goodboy.txt
+            gbtrial.txt
+            comparison.txt
+            kit.diff
+          if-no-files-found: error
+          retention-days: 14
