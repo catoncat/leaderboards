@@ -1,0 +1,73 @@
+name: Compare Goodboy 0.4.2 and 0.4.3-dev
+on:
+  push:
+    branches: [bench/gb-042-043]
+permissions:
+  contents: read
+jobs:
+  gbtrial1:
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: gbtrial
+      last: false
+  gbtrial2:
+    needs: gbtrial1
+    if: needs.gbtrial1.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: gbtrial
+      last: false
+  gbtrial3:
+    needs: gbtrial2
+    if: needs.gbtrial2.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: gbtrial
+      last: false
+  gbtrial4:
+    needs: gbtrial3
+    if: needs.gbtrial3.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: gbtrial
+      last: false
+  gbtrial5:
+    needs: gbtrial4
+    if: needs.gbtrial4.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: gbtrial
+      last: true
+  trialgb1:
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: trialgb
+      last: false
+  trialgb2:
+    needs: trialgb1
+    if: needs.trialgb1.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: trialgb
+      last: false
+  trialgb3:
+    needs: trialgb2
+    if: needs.trialgb2.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: trialgb
+      last: false
+  trialgb4:
+    needs: trialgb3
+    if: needs.trialgb3.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: trialgb
+      last: false
+  trialgb5:
+    needs: trialgb4
+    if: needs.trialgb4.outputs.matched == 'false'
+    uses: ./.github/workflows/goodboy-pair.yml
+    with:
+      slot: trialgb
+      last: true

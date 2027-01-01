@@ -1,0 +1,76 @@
+# Isolated comparison on the testing branch only. Never submits or publishes numbers.
+name: Goodboy paired trial
+on:
+  workflow_call:
+    inputs:
+      slot:
+        type: string
+        required: true
+      last:
+        type: boolean
+        required: true
+    outputs:
+      matched:
+        value: ${{ jobs.compare.outputs.matched }}
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    outputs:
+      matched: ${{ steps.cpu.outputs.matched }}
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      SLOT: ${{ inputs.slot }}
+    steps:
+      - id: cpu
+        name: Require the official processor
+        run: |
+          cpu=$(lscpu | sed -n 's/^Model name: *//p')
+          echo "CPU $cpu"
+          if [[ $cpu != Neoverse-N2 ]]; then
+            echo 'matched=false' >> "$GITHUB_OUTPUT"
+            if [[ '${{ inputs.last }}' == true ]]; then exit 1; fi
+            exit 0
+          fi
+          test "$(python3 -c 'import os; print(os.cpu_count())')" = 4
+          echo 'matched=true' >> "$GITHUB_OUTPUT"
+      - if: steps.cpu.outputs.matched == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Clone only the entry and swap the toolchain pin
+        if: steps.cpu.outputs.matched == 'true'
+        run: |
+          case "$SLOT" in gbtrial|trialgb) ;; *) exit 1 ;; esac
+          cp -R fighters/goodboy "fighters/$SLOT"
+          sed -i -e 's/179ef03e17e70630ed9afbb670ba9201f5c1c97a/a3edc0f21670d4aea2b161638a919d272e531db4/' \
+                 -e 's/8496088ff8a600d84c695e31a6d6bffed6f8e5636454139bd06d7af7de1d6a84/5880102e5ca1813652da81c2564dd70403c88c70c2ecdd2bbdacf9385a4f7ad5/' \
+                 "fighters/$SLOT/Dockerfile"
+          diff -qr --exclude=Dockerfile fighters/goodboy "fighters/$SLOT"
+          grep ^ARG "fighters/$SLOT/Dockerfile"
+      - name: Paired 15 rounds in the unmodified arena
+        if: steps.cpu.outputs.matched == 'true'
+        run: |
+          python3 arena.py fight goodboy "$SLOT" --docker --rounds 15 --all-must-show --out "$SLOT.json"
+          python3 - <<'PY'
+          import os, json
+          slot = os.environ['SLOT']
+          with open(slot+'.json') as f:
+              d = json.load(f)
+          print(d['machine'], d['order'])
+          assert d['fighters']['goodboy-native']['version'] == 'Goodboy 0.4.2'
+          assert d['fighters'][slot+'-native']['version'] == 'Goodboy 0.4.3-dev'
+          assert d['code']['goodboy'] == d['code'][slot]
+          assert not d['absent'] and len(d['runs']) == 30 and all('error' not in r for r in d['runs'])
+          PY
+      - name: Save raw measurements
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.cpu.outputs.matched == 'true'
+        with:
+          name: pair-${{ inputs.slot }}
+          path: ${{ inputs.slot }}.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 9
